@@ -211,7 +211,8 @@ function recUI(s){
 }
 function msg(t){ if (MOBILE) setTimeout(() => { const t2 = document.querySelector('.typ'); if (t2) t2.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 50);
  $('#res').innerHTML = '<div class="warnp">' + esc(t) + '</div>'; }
-function errMsg(c){
+function errMsg(c){ return errText(c) + (c ? '（错误代码：' + c + '）' : ''); }
+function errText(c){
   if (/not.?granted|not-allowed|service-not-allowed|audio-capture/.test(c || '')) return '麦克风没有权限或被浏览器拦截。请用下方「键盘麦克风」：点输入框，按键盘上的 🎤 读这句，再点「评分」。';
   if (c === 'network') return '语音识别需要联网（安卓 Chrome 用的是谷歌的在线识别），请检查网络后再试。';
   if (c === 'language-not-supported') return '这个浏览器不支持该语言的识别，请用 Chrome 打开，或用下方「键盘麦克风」。';
