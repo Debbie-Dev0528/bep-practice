@@ -104,7 +104,7 @@ body.mob .typ input{min-height:56px;font-size:18px;background:var(--card)}
 <h2>本部分句子</h2>
 <p class="sum" id="sum"></p>
 <div class="list" id="list"></div>
-<p class="note">标准音与「BEP 英语原文点读」页相同，用设备自带的英语语音。评分看的是每个词能不能被准确识别出来，作为发音清晰度的参考，不是音标级的专业测评。每句保留最高分，存在本设备上。<br><span id="upd"></span> · 版本 GitHub v2</p>
+<p class="note">标准音与「BEP 英语原文点读」页相同，用设备自带的英语语音。评分看的是每个词能不能被准确识别出来，作为发音清晰度的参考，不是音标级的专业测评。每句保留最高分，存在本设备上。<br><span id="upd"></span> · 版本 GitHub v2 · <a href="korean/" style="color:inherit">韩语跟读评分</a></p>
 </main>
 <script>
 {
@@ -296,17 +296,7 @@ function renderList(){
   const done = sec().r.map((r, i) => SC[les().k + '|' + si + '|' + i]).filter(v => v != null);
   $('#sum').textContent = done.length ? '本部分已练 ' + done.length + ' / ' + sec().r.length + ' 句，平均最高分 ' + Math.round(done.reduce((t, v) => t + v, 0) / done.length) : '本部分还没有练习记录';
 }
-function go(l, s, r){ cancelRec(); hush(); li = l; si = s; ri = r; function boot(data){
-  L = data.lessons || [];
-  if (!L.length) { $('#en').textContent = '还没有课程数据。'; return; }
-  const p = store.get('bepx_pos', '').split('|'); const l = L.findIndex(x => x.k === p[0]);
-  if (l >= 0 && L[l].secs[+p[1]] && L[l].secs[+p[1]].r[+p[2]]) { li = l; si = +p[1]; ri = +p[2]; }
-  if (data.updated) $('#upd').textContent = '课程更新于 ' + new Date(data.updated).toLocaleString('zh-CN', { hour12: false });
-  fillLessons(); fillSecs(); renderCard();
-}
-$('#en').textContent = '正在加载课程…';
-fetch('lessons.json?t=' + Date.now(), { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(boot)
-  .catch(() => { $('#en').textContent = '课程加载失败，请检查网络后刷新页面。'; }); }
+function go(l, s, r){ cancelRec(); hush(); li = l; si = s; ri = r; fillLessons(); fillSecs(); renderCard(); }
 function setRate(r){ rate = r; document.querySelectorAll('#rate button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.r === r))); store.set('bepx_rate', r); }
 function sayWord(t){ speak(t.replace(/[^A-Za-z0-9'%\- ]/g, '')); }
 

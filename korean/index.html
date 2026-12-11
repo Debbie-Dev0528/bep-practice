@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>韩语跟读评分</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700&family=Red+Hat+Text:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a patient speaking coach
+   IDEA: one sentence on the desk at a time, like a flash card with a mic
+   PICTURE: the sentence itself, re-printed in green and red after you read it
+   COLOUR and TYPE: deep teal band, white card, green = right, red = miss; Red Hat Display + Text, CJK fallback
+   LAYOUT: band with lesson/part pickers, practice card, then the part's sentence list with best scores */
+:root{color-scheme:light dark;--bg:light-dark(#f6f3f9,#120b1a);--card:light-dark(#fff,#0d2627);--ink:light-dark(#10201f,#e6f2f0);--mut:light-dark(#5a6b69,#93aba8);--band:#3a2257;--acc:#e0115f;--rule:light-dark(#dde8e6,#1b3a3b);--g:light-dark(#15803d,#4ade80);--r:light-dark(#dc2626,#f87171);--o:light-dark(#b45309,#fbbf24)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text","Noto Sans CJK SC","PingFang SC",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--band);color:#fff;padding:clamp(18px,3vw,32px) max(5vw,16px) 18px}
+h1{font:700 clamp(26px,4vw,38px)/1.05 "Red Hat Display","PingFang SC",sans-serif;margin:0 0 6px}
+.lead{margin:0 0 14px;color:#ddd0ee;font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;max-width:900px}
+.f{display:flex;flex-direction:column;gap:4px}.f label{font-size:13px;color:#ddd0ee}
+select,.seg button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid #6a4a8f;background:#4a2d6b;color:#fff;padding:0 10px;width:100%}
+.ctl{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:10px}
+.seg{display:inline-flex;border-radius:10px;overflow:hidden;border:1px solid #6a4a8f}
+.seg button{border:0;border-radius:0;background:transparent;min-width:56px;width:auto;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--acc)}
+main{max-width:900px;margin:0 auto;padding:18px max(3vw,12px) 80px}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:16px;padding:18px;margin-bottom:18px}
+.top{display:flex;justify-content:space-between;color:var(--mut);font-size:14px;font-weight:600}
+.zh{color:var(--mut);font-size:16px;margin:10px 0 2px}
+.en{font:700 clamp(21px,3.4vw,27px)/1.5 "Noto Sans KR","Apple SD Gothic Neo","Noto Sans CJK KR",sans-serif;margin:0 0 14px}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+.b{font:inherit;font-size:16px;font-weight:700;min-height:48px;padding:0 18px;border-radius:24px;border:1px solid var(--rule);background:transparent;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.b.main{background:var(--band);border-color:var(--band);color:#fff}
+:root[data-theme=dark] .b.main{background:#6a4a8f;border-color:#6a4a8f}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .b.main{background:#6a4a8f;border-color:#6a4a8f}}
+.b.on{background:var(--acc)!important;border-color:var(--acc)!important;color:#fff}
+.b:disabled{opacity:.4;cursor:default}
+.b:focus-visible,select:focus-visible,.seg button:focus-visible,.w:focus-visible,.li:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.live{min-height:1.6em;margin:12px 0 0;color:var(--mut);font-style:italic}
+.res{margin-top:6px}
+.score{font:700 40px/1 "Red Hat Display",sans-serif;margin:8px 0 6px}
+.score small{font-size:16px;margin-left:3px}
+.hi{color:var(--g)}.md{color:var(--o)}.lo{color:var(--r)}
+.cw{font-size:clamp(20px,3.2vw,26px);font-weight:700;line-height:1.8;font-family:"Noto Sans KR","Apple SD Gothic Neo","Noto Sans CJK KR",sans-serif}
+.w span{display:inline}
+.w{font:inherit;border:0;background:none;padding:0 1px;cursor:pointer;border-radius:4px}
+.wg{color:var(--g)}.wr{color:var(--r);text-decoration:underline wavy;text-underline-offset:5px}.wn{color:var(--mut)}
+.hd{font-size:15px;color:var(--mut);margin-top:8px}
+.tip{font-size:13px;color:var(--mut);margin-top:6px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}.dot.r{background:var(--r)}.dot.g{background:var(--g)}
+.warnp{color:var(--o);font-size:15px;margin-top:8px}
+.typ{margin-top:16px;padding-top:12px;border-top:1px dashed var(--rule)}
+.typ p{margin:0 0 6px;font-size:13px;color:var(--mut)}
+.typ div{display:flex;gap:8px}
+.typ input{flex:1;font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--rule);background:var(--bg);color:var(--ink)}
+.nav{display:flex;justify-content:space-between;margin-top:16px}
+h2{font:700 18px "Red Hat Display","PingFang SC",sans-serif;margin:0 0 4px}
+.sum{font-size:14px;color:var(--mut);margin:0 0 10px}
+.list{background:var(--card);border:1px solid var(--rule);border-radius:14px;overflow:hidden}
+.li{display:flex;gap:10px;align-items:center;width:100%;text-align:left;font:inherit;color:var(--ink);background:transparent;border:0;border-bottom:1px solid var(--rule);padding:10px 14px;min-height:48px;cursor:pointer}
+.li:last-child{border-bottom:0}
+.li.cur{background:light-dark(#efe7f7,#2a1c3b)}
+.ln{flex:none;width:28px;color:var(--mut);font-size:14px}
+.lt{flex:1;font-size:15px}
+.bd{flex:none;font-size:13px;font-weight:700;padding:2px 8px;border-radius:10px;border:1px solid var(--rule);color:var(--mut)}
+.bd.hi,.bd.md,.bd.lo{border-color:currentColor}
+.note{font-size:13px;color:var(--mut);margin:16px 0 0}
+body.mob:not(.dict) #rec{display:none}
+body.mob .typ{margin-top:14px;padding:12px;border:2px solid var(--band);border-top-width:2px;border-radius:14px;background:light-dark(#f2ecf8,#241833)}
+body.mob .typ p{font-size:14px;color:var(--ink);line-height:1.6}
+body.mob .typ input{min-height:56px;font-size:18px;background:var(--card)}
+</style></head><body>
+<header>
+<h1>韩语跟读评分</h1>
+<p class="lead">先听标准音，再录下自己读一遍。读完自动转成文字：读对的音节显示绿色，没读出来或读错的显示红色。</p>
+<div class="grid">
+ <div class="f"><label for="les">课程</label><select id="les"></select></div>
+ <div class="f"><label for="sec">部分</label><select id="sec"></select></div>
+</div>
+<div class="ctl">
+ <div class="f"><label>标准音语速</label><div class="seg" id="rate"><button data-r="0.7">0.7×</button><button data-r="0.85">0.85×</button><button data-r="1">1×</button></div></div>
+ <div class="f" style="flex:1;min-width:200px"><label for="voice">声音</label><select id="voice"></select></div>
+</div>
+</header>
+<main>
+<section class="card" aria-label="跟读练习">
+ <div class="top"><span id="who"></span><span id="pos"></span></div>
+ <p class="zh" id="zh"></p>
+ <p class="en" id="en"></p>
+ <div class="btns">
+  <button class="b" id="play">▶ 听标准音</button>
+  <button class="b main" id="rec">● <span>开始录音</span></button>
+  <button class="b" id="mine" hidden>▶ 听我的录音</button>
+ </div>
+ <p class="live" id="live" aria-live="polite"></p>
+ <div class="res" id="res" aria-live="polite"></div>
+ <div class="typ">
+  <p>手机 / iPad：点「开始跟读」或这个输入框，<b>切换到韩文键盘</b>，按键盘上的 🎤 读这句，停 2 秒自动评分（也可点「评分」）。</p>
+  <div><input id="typed" type="text" aria-label="键盘麦克风输入" placeholder="点这里，用键盘 🎤 读出这句" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="b" id="chk">评分</button></div>
+ </div>
+ <div class="nav"><button class="b" id="prev">‹ 上一句</button><button class="b" id="next">下一句 ›</button></div>
+ <p class="warnp" id="nosynth" hidden>这个浏览器不支持语音朗读，听不到标准音。</p>
+</section>
+<h2>本部分句子</h2>
+<p class="sum" id="sum"></p>
+<div class="list" id="list"></div>
+<p class="note">标准音与「韩语原文点读」页相同，用设备自带的韩语语音。评分看的是每个音节能不能被准确识别出来，作为发音清晰度的参考，不是音标级的专业测评。每句保留最高分，存在本设备上。<br><span id="upd"></span> · 韩语版 v1 · <a href="../" style="color:inherit">英语 BEP 跟读评分</a></p>
+</main>
+<script>
+{
+let L = [];
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const synth = window.speechSynthesis;
+let rate = 0.85, voices = [], voiceName = '';
+let li = 0, si = 0, ri = 0;
+const store = { get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }, set(k, v){ try { localStorage.setItem(k, v); } catch (e) {} } };
+let SC = {}; try { SC = JSON.parse(store.get('kox_scores', '{}')) || {}; } catch (e) { SC = {}; }
+rate = parseFloat(store.get('kox_rate', '0.85')) || 0.85;
+voiceName = store.get('kox_voice', '');
+
+const les = () => L[li], sec = () => les().secs[si], row = () => sec().r[ri];
+const key = () => les().k + '|' + si + '|' + ri;
+
+/* ---------- 标准音（与 BEP 点读页相同：设备英语语音） ---------- */
+function loadVoices(){
+  if (!synth) return;
+  voices = synth.getVoices().filter(v => /^ko[-_]/i.test(v.lang));
+  const pref = ['Yuna','Sora','Google 한국의','Microsoft SunHi','Heami','Jian'];
+  if (!voiceName || !voices.some(v => v.name === voiceName)) {
+    const p = pref.map(n => voices.find(v => v.name.includes(n))).find(Boolean) || voices.find(v => /ko-KR/i.test(v.lang)) || voices[0];
+    voiceName = p ? p.name : '';
+  }
+  $('#voice').innerHTML = voices.length ? voices.map(v => '<option' + (v.name === voiceName ? ' selected' : '') + ' value="' + esc(v.name) + '">' + esc(v.name + ' (' + v.lang + ')') + '</option>').join('') : '<option>系统默认韩语</option>';
+}
+function speak(text, onend){
+  if (!synth) return;
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(String(text).replace(/\.\.\./g, ', '));
+  u.lang = 'ko-KR'; u.rate = rate;
+  const v = voices.find(v => v.name === voiceName); if (v) { u.voice = v; u.lang = v.lang; }
+  u.onend = u.onerror = () => { $('#play').classList.remove('on'); if (onend) onend(); };
+  $('#play').classList.add('on');
+  synth.speak(u);
+}
+function hush(){ if (synth) synth.cancel(); $('#play').classList.remove('on'); }
+
+/* ---------- 文字比对评分 ---------- */
+const ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
+const TENS = '  twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
+function nw(n){ if (n < 20) return ONES[n]; if (n < 100) return TENS[Math.floor(n/10)] + (n%10 ? ' ' + ONES[n%10] : ''); if (n < 1000) return ONES[Math.floor(n/100)] + ' hundred' + (n%100 ? ' ' + nw(n%100) : ''); if (n < 1e6) return nw(Math.floor(n/1000)) + ' thousand' + (n%1000 ? ' ' + nw(n%1000) : ''); return String(n); }
+const EQ = {too:'to',two:'to',their:'there',four:'for',okay:'ok',write:'right',buy:'by',bye:'by',percentage:'percent'};
+const FILL = new Set(['um','uh','uhm','hmm','er','ah','huh']);
+function norm(s){
+  s = String(s).toLowerCase().replace(/[’‘`]/g, "'")
+    .replace(/\bcannot\b/g, 'can not').replace(/\bcan't\b/g, 'can not').replace(/\bwon't\b/g, 'will not').replace(/n't\b/g, ' not')
+    .replace(/'re\b/g, ' are').replace(/'m\b/g, ' am').replace(/'ve\b/g, ' have').replace(/'ll\b/g, ' will')
+    .replace(/\b(it|that|what|there|here|he|she|who|where)'s\b/g, '$1 is')
+    .replace(/(\d),(\d)/g, '$1$2').replace(/%/g, ' percent ').replace(/&/g, ' and ').replace(/'/g, '')
+    .replace(/[^a-z0-9.\s]/g, ' ').replace(/\.(?!\d)/g, ' ');
+  const out = [];
+  for (const w of s.split(/\s+/)) { if (!w) continue; if (/^\d+$/.test(w)) { out.push(...nw(+w).split(' ')); continue; } out.push(EQ[w] || w); }
+  return out;
+}
+function lev1(x, y){ if (Math.abs(x.length - y.length) > 1) return false; let i = 0, j = 0, d = 0; while (i < x.length && j < y.length) { if (x[i] === y[j]) { i++; j++; continue; } if (++d > 1) return false; if (x.length > y.length) i++; else if (y.length > x.length) j++; else { i++; j++; } } return d + (x.length - i) + (y.length - j) <= 1; }
+const same = (x, y) => x === y || (x.length >= 6 && y.length >= 6 && lev1(x, y));
+const SK = '영일이삼사오육칠팔구'.split('');
+function sino(n){ if (n === 0) return '영'; let out = ''; const u = [[10000,'만'],[1000,'천'],[100,'백'],[10,'십']];
+  for (const [v, t] of u) { const d = Math.floor(n / v) % (v === 10000 ? 10000 : 10); if (v === 10000) { const m = Math.floor(n / 10000); if (m) out += (m === 1 ? '' : sino(m)) + '만'; continue; } if (d) out += (d === 1 ? '' : SK[d]) + t; }
+  if (n % 10) out += SK[n % 10]; return out; }
+function chars(s){ return Array.from(String(s).replace(/\d+/g, m => +m < 1e8 ? sino(+m) : m).toLowerCase()).filter(ch => /[가-힣a-z0-9]/.test(ch)); }
+function grade(target, heard){
+  const toks = target.split(/\s+/).filter(Boolean).map(t => ({ t, c: Array.from(t.replace(/\d+/g, m => +m < 1e8 ? sino(+m) : m)) }));
+  const a = []; toks.forEach((k, i) => k.c.forEach((ch, j) => { if (/[가-힣a-zA-Z0-9]/.test(ch)) a.push({ ch: ch.toLowerCase(), i, j }); }));
+  const b = chars(heard), n = a.length, m = b.length;
+  const dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) dp[i][j] = a[i].ch === b[j] ? dp[i+1][j+1] + 1 : Math.max(dp[i+1][j], dp[i][j+1]);
+  let i = 0, j = 0; const ok = new Set();
+  while (i < n && j < m) { if (a[i].ch === b[j]) { ok.add(i + ':' ); a[i].ok = 1; i++; j++; } else if (dp[i+1][j] >= dp[i][j+1]) i++; else j++; }
+  const good = a.filter(x => x.ok).length;
+  toks.forEach((k, ti) => { k.m = k.c.map((ch, cj) => { const x = a.find(y => y.i === ti && y.j === cj); return x ? (x.ok ? 'g' : 'r') : 'n'; }); });
+  return { toks, score: n ? Math.round(good / n * 100) : 0 };
+}
+
+/* ---------- 录音 + 转写 ---------- */
+let DICT = null, ACT = null;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let lastUrl = '';
+const MOBILE = isIOS || /Android/i.test(navigator.userAgent) || (window.matchMedia && matchMedia('(pointer: coarse)').matches);
+let kbT = 0, kbLast = '';
+function kbMode(){
+  const i = $('#typed'); i.value = ''; kbLast = ''; $('#res').innerHTML = '';
+  i.focus();
+  $('#live').textContent = '键盘弹出后：先切换到「英文」键盘，再点键盘上的 🎤，读出这句。读完停 2 秒会自动评分。';
+}
+try {
+  if (window.claude && window.claude.use) window.claude.use('dictation').then(d => {
+    if (!d) return; DICT = d; document.body.classList.add('dict');
+    d.onPartial(({text}) => { if (ACT && ACT.eng === 'd') { ACT.part = text; live(); } });
+    d.onFinal(({text}) => { if (ACT && ACT.eng === 'd') { ACT.heard += text; ACT.part = ''; live(); } });
+    d.onState(({state, reason}) => {
+      const a = ACT; if (!a || a.eng !== 'd') return;
+      if (state === 'listening') recUI('on');
+      if (state === 'idle' && a.on) { a.on = false; a.heard = (a.heard + ' ' + a.part).trim(); finish(a, reason); }
+    });
+  }).catch(() => {});
+} catch (e) {}
+
+function live(){ const a = ACT; if (!a) return; $('#live').textContent = (a.heard + ' ' + a.part).trim() || '正在听，请读出这句韩语…'; }
+function recUI(s){
+  const b = $('#rec');
+  b.classList.toggle('on', s === 'on' || s === 'starting');
+  b.querySelector('span').textContent = s === 'starting' ? '准备麦克风…' : s === 'on' ? '读完了，停止并评分' : s === 'wait' ? '正在转写…' : '开始录音';
+  if (s === 'on') live();
+}
+function msg(t){ if (MOBILE) setTimeout(() => { const t2 = document.querySelector('.typ'); if (t2) t2.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 50);
+ $('#res').innerHTML = '<div class="warnp">' + esc(t) + '</div>'; }
+function errMsg(c){
+  if (/not.?granted|not-allowed|service-not-allowed|audio-capture/.test(c || '')) return '麦克风没有权限或被浏览器拦截。请用下方「键盘麦克风」：点输入框，按键盘上的 🎤 读这句，再点「评分」。';
+  if (c === 'no-speech') return '没有听到声音，请靠近麦克风再试一次。';
+  if (c === 'unavailable') return '这里暂时用不了语音识别。请用下方「键盘麦克风」输入。';
+  if (c === 'rate_limited') return '识别服务正忙，请稍等几秒再试。';
+  if (c === 'dismissed') return '没有允许使用麦克风。再点一次「开始录音」即可重新授权。';
+  return '识别出了点问题，请再试一次，或用下方「键盘麦克风」输入。';
+}
+function startMR(a){
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) return;
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(s => {
+    if (a.done) { s.getTracks().forEach(t => t.stop()); return; }
+    a.ms = s; a.ch = []; const mr = new MediaRecorder(s); a.mr = mr;
+    mr.ondataavailable = e => { if (e.data && e.data.size) a.ch.push(e.data); };
+    mr.onstop = () => { s.getTracks().forEach(t => t.stop()); if (!a.ch.length || a.k !== key()) return; if (lastUrl) URL.revokeObjectURL(lastUrl); lastUrl = URL.createObjectURL(new Blob(a.ch, { type: mr.mimeType || 'audio/webm' })); $('#mine').hidden = false; };
+    mr.start();
+  }).catch(() => {});
+}
+function stopMR(a){ try { if (a.mr && a.mr.state !== 'inactive') a.mr.stop(); else if (a.ms) a.ms.getTracks().forEach(t => t.stop()); } catch (e) {} }
+function finish(a, reason){
+  if (a.done) return; a.done = true; if (ACT === a) ACT = null; stopMR(a); recUI('off');
+  if (a.k !== key()) return;
+  const h = (a.heard || '').trim();
+  if (!h && reason && !['stopped', 'viewer_stopped'].includes(reason)) { msg(errMsg(reason)); return; }
+  if (!h && a.err) { msg(errMsg(a.err)); return; }
+  showResult(h);
+}
+function startRec(){
+  hush();
+  if (!DICT && !SR) { kbMode(); return; }
+  const a = { k: key(), heard: '', part: '', on: true };
+  $('#res').innerHTML = ''; $('#live').textContent = '';
+  if (DICT) {
+    a.eng = 'd'; ACT = a; recUI('starting');
+    DICT.start({ language: 'ko' }).then(() => { if (ACT === a) recUI('on'); }).catch(err => { if (a.done) return; a.on = false; a.done = true; if (ACT === a) ACT = null; recUI('off'); stopMR(a); if (!(err && err.code === 'stopped')) msg(errMsg(err && err.code)); });
+  } else if (SR) {
+    a.eng = 's'; ACT = a;
+    const r = new SR(); a.r = r; r.lang = 'ko-KR'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+    r.onresult = e => { let f = '', it = ''; for (let k = 0; k < e.results.length; k++) { const x = e.results[k]; if (x.isFinal) f += x[0].transcript + ' '; else it += x[0].transcript; } a.heard = f; a.part = it; live(); };
+    r.onerror = e => { a.err = e.error; };
+    r.onend = () => { if (a.wait) { a.wait(); return; } if (a.on) { a.on = false; a.heard = (a.heard + ' ' + a.part).trim(); finish(a, a.err); } };
+    try { r.start(); recUI('on'); } catch (e) { ACT = null; a.done = true; msg('无法启动语音识别。请用下方「键盘麦克风」输入。'); return; }
+  } else { msg('这个浏览器不能直接识别语音。请用下方「键盘麦克风」：点输入框，按键盘上的 🎤 读这句，再点「评分」。'); return; }
+  if (!isIOS) startMR(a);
+}
+async function stopRec(a){
+  if (!a.on) return; a.on = false; recUI('wait');
+  if (a.eng === 'd') { try { await DICT.stop(); } catch (e) {} }
+  else await new Promise(res => { a.wait = res; try { a.r.stop(); } catch (e) { res(); } setTimeout(res, 2500); });
+  a.heard = (a.heard + ' ' + a.part).trim();
+  finish(a);
+}
+function cancelRec(){ const a = ACT; if (!a) return; a.on = false; a.done = true; ACT = null; try { if (a.eng === 'd') DICT.stop(); else if (a.r) a.r.abort(); } catch (e) {} stopMR(a); recUI('off'); }
+
+/* ---------- 结果 ---------- */
+function showResult(heard){
+  const r = grade(row().t, heard), cls = r.score >= 85 ? 'hi' : r.score >= 60 ? 'md' : 'lo';
+  let bad = 0;
+  const words = r.toks.map(k => { const nb = k.m.filter(x => x === 'r').length; bad += nb; return '<button class="w" data-w="' + esc(k.t) + '" aria-label="' + esc(k.t) + (nb ? '，有音节需要再练' : '') + '">' + k.c.map((ch, q) => '<span class="' + (k.m[q] === 'g' ? 'wg' : k.m[q] === 'r' ? 'wr' : 'wn') + '">' + esc(ch) + '</span>').join('') + '</button>'; }).join(' ');
+  $('#res').innerHTML = '<div class="score ' + cls + '">' + r.score + '<small>分</small></div><div class="cw">' + words + '</div>' +
+    '<div class="hd"><b>识别到：</b>' + (heard ? esc(heard) : '（没有识别到声音）') + '</div>' +
+    '<div class="tip">' + (bad ? '<span class="dot r"></span>红色 = 这个音节没读出来或读得不清楚　<span class="dot g"></span>绿色 = 读对了。点任意一个词听标准发音。' : '全部读对了，很棒！') + '</div>';
+  if (heard) { const k = key(); SC[k] = Math.max(r.score, SC[k] || 0); store.set('kox_scores', JSON.stringify(SC)); renderList(); }
+}
+
+/* ---------- 页面 ---------- */
+function fillLessons(){ $('#les').innerHTML = L.map((x, i) => '<option value="' + i + '"' + (i === li ? ' selected' : '') + '>' + esc(x.title + (x.sub ? ' · ' + x.sub : '')) + '</option>').join(''); }
+function fillSecs(){ $('#sec').innerHTML = les().secs.map((s, i) => '<option value="' + i + '"' + (i === si ? ' selected' : '') + '>' + esc(s.h) + ' (' + s.r.length + ')</option>').join(''); }
+function renderCard(){
+  const r = row(), n = sec().r.length;
+  $('#pos').textContent = (ri + 1) + ' / ' + n;
+  $('#who').textContent = r.p ? r.p : '';
+  $('#zh').textContent = r.c || '';
+  $('#en').textContent = r.t;
+  $('#res').innerHTML = ''; $('#live').textContent = ''; $('#typed').value = '';
+  $('#mine').hidden = true;
+  $('#prev').disabled = ri === 0; $('#next').disabled = ri === n - 1;
+  store.set('kox_pos', [les().k, si, ri].join('|'));
+  renderList();
+}
+function renderList(){
+  $('#list').innerHTML = sec().r.map((r, i) => { const s = SC[les().k + '|' + si + '|' + i]; const b = s == null ? '<span class="bd">未练</span>' : '<span class="bd ' + (s >= 85 ? 'hi' : s >= 60 ? 'md' : 'lo') + '">' + s + '</span>'; return '<button class="li' + (i === ri ? ' cur' : '') + '" data-i="' + i + '"><span class="ln">' + esc(r.n) + '</span><span class="lt">' + esc(r.t) + '</span>' + b + '</button>'; }).join('');
+  const done = sec().r.map((r, i) => SC[les().k + '|' + si + '|' + i]).filter(v => v != null);
+  $('#sum').textContent = done.length ? '本部分已练 ' + done.length + ' / ' + sec().r.length + ' 句，平均最高分 ' + Math.round(done.reduce((t, v) => t + v, 0) / done.length) : '本部分还没有练习记录';
+}
+function go(l, s, r){ cancelRec(); hush(); li = l; si = s; ri = r; fillLessons(); fillSecs(); renderCard(); }
+function setRate(r){ rate = r; document.querySelectorAll('#rate button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.r === r))); store.set('kox_rate', r); }
+function sayWord(t){ speak(t.replace(/[.,!?~…·"'“”‘’()]/g, '')); }
+
+document.addEventListener('click', e => {
+  const t = e.target;
+  if (t.closest('#play')) { if ($('#play').classList.contains('on')) hush(); else { cancelRec(); speak(row().t); } return; }
+  if (t.closest('#rec')) { if (ACT) { if (ACT.on) stopRec(ACT); } else startRec(); return; }
+  if (t.closest('#mine')) { if (lastUrl) { hush(); new Audio(lastUrl).play().catch(() => {}); } return; }
+  if (t.closest('#chk')) { cancelRec(); showResult($('#typed').value.trim()); return; }
+  if (t.closest('#prev')) { if (ri > 0) go(li, si, ri - 1); return; }
+  if (t.closest('#next')) { if (ri < sec().r.length - 1) go(li, si, ri + 1); return; }
+  const w = t.closest('.w'); if (w) { sayWord(w.dataset.w); return; }
+  const it = t.closest('.li'); if (it) { go(li, si, +it.dataset.i); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  const rb = t.closest('#rate button'); if (rb) setRate(+rb.dataset.r);
+});
+$('#typed').addEventListener('input', e => {
+  clearTimeout(kbT);
+  kbT = setTimeout(() => { const v = e.target.value.trim(); if (v && v !== kbLast) { kbLast = v; $('#live').textContent = ''; showResult(v); } }, 2000);
+});
+$('#typed').addEventListener('keydown', e => { if (e.key === 'Enter') { cancelRec(); showResult(e.target.value.trim()); } });
+$('#les').addEventListener('change', e => go(+e.target.value, 0, 0));
+$('#sec').addEventListener('change', e => go(li, +e.target.value, 0));
+$('#voice').addEventListener('change', e => { voiceName = e.target.value; store.set('kox_voice', voiceName); });
+
+if (!synth) $('#nosynth').hidden = false;
+if (synth) { loadVoices(); synth.onvoiceschanged = loadVoices; }
+setRate(rate);
+if (MOBILE) {
+  document.body.classList.add('mob');
+  const t = document.querySelector('.typ'); document.querySelector('.btns').after(t);
+  if (SR) document.body.classList.add('dict');
+  t.querySelector('p').innerHTML = (SR ? '<b>录音用不了时：</b>' : '<b>手机跟读：</b>') + '① 点下面的框　② 切换到<b>韩文键盘</b>　③ 按键盘上的 🎤 读这句　④ 停 2 秒自动评分';
+  $('#typed').placeholder = '👉 点这里开始跟读';
+}
+function boot(data){
+  L = data.lessons || [];
+  if (!L.length) { $('#en').textContent = '还没有课程数据。'; return; }
+  const p = store.get('kox_pos', '').split('|'); const l = L.findIndex(x => x.k === p[0]);
+  if (l >= 0 && L[l].secs[+p[1]] && L[l].secs[+p[1]].r[+p[2]]) { li = l; si = +p[1]; ri = +p[2]; }
+  if (data.updated) $('#upd').textContent = '课程更新于 ' + new Date(data.updated).toLocaleString('zh-CN', { hour12: false });
+  fillLessons(); fillSecs(); renderCard();
+}
+$('#en').textContent = '正在加载课程…';
+fetch('lessons.json?t=' + Date.now(), { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(boot)
+  .catch(() => { $('#en').textContent = '课程加载失败，请检查网络后刷新页面。'; });
+
+}
+</script>
+</body></html>
