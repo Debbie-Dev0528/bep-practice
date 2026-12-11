@@ -104,7 +104,7 @@ body.mob .typ input{min-height:56px;font-size:18px;background:var(--card)}
 <h2>本部分句子</h2>
 <p class="sum" id="sum"></p>
 <div class="list" id="list"></div>
-<p class="note">标准音与「BEP 英语原文点读」页相同，用设备自带的英语语音。评分看的是每个词能不能被准确识别出来，作为发音清晰度的参考，不是音标级的专业测评。每句保留最高分，存在本设备上。<br><span id="upd"></span> · 版本 GitHub v3 · <a href="korean/" style="color:inherit">韩语跟读评分</a></p>
+<p class="note">标准音与「BEP 英语原文点读」页相同，用设备自带的英语语音。评分看的是每个词能不能被准确识别出来，作为发音清晰度的参考，不是音标级的专业测评。每句保留最高分，存在本设备上。<br><span id="upd"></span> · 版本 GitHub v4 · <a href="korean/" style="color:inherit">韩语跟读评分</a></p>
 </main>
 <script>
 {
@@ -238,6 +238,42 @@ function finish(a, reason){
   if (!h && a.err) { msg(errMsg(a.err)); return; }
   showResult(h);
 }
+/* ---- 浏览器语音识别（iPhone 专门处理：每次新建识别器 + 卡住检测 + 自动重置） ---- */
+function killSR(){ const o = window.__sr; window.__sr = null; if (!o) return; o.onstart = o.onresult = o.onerror = o.onend = o.onaudiostart = null; try { o.abort(); } catch (e) {} }
+function clearWD(a){ clearTimeout(a.wd); clearTimeout(a.idle); }
+function hangReset(a){
+  clearWD(a); killSR();
+  if (a.hang < 1) { a.hang++; startSR(a); return; }
+  a.on = false; a.done = true; if (ACT === a) ACT = null; recUI('off');
+  if (isIOS) { try { sessionStorage.setItem('sr_reset', '1'); } catch (e) {} msg('识别卡住了（iPhone 的已知问题），正在自动重置页面…'); setTimeout(() => location.reload(), 700); }
+  else msg('识别没有反应，请再点一次「开始录音」，或刷新页面。');
+}
+function endSession(a){
+  clearWD(a);
+  const got = ((a.sess || '') + ' ' + (a.part || '')).trim();
+  a.acc = (a.acc + ' ' + got).trim(); a.heard = a.acc; a.sess = ''; a.part = '';
+  if (a.wait) { const w = a.wait; a.wait = null; killSR(); w(); return; }
+  if (!a.on) return;
+  killSR();
+  if (!got && Date.now() - (a.ts || a.t0) < 1500 && a.quick < 2 && !/not-allowed|service-not-allowed/.test(a.err || '')) { a.quick++; setTimeout(() => { if (a.on) startSR(a); }, 300); return; }
+  if (got && isIOS && a.restarts < 2 && grade(row().t, a.acc).score < 60) { a.restarts++; live(); setTimeout(() => { if (a.on) startSR(a); }, 300); return; }
+  a.on = false; finish(a, a.acc ? null : (a.err || 'no-speech'));
+}
+function startSR(a){
+  killSR(); a.err = null; a.sess = ''; a.part = ''; a.t0 = a.t0 || Date.now(); a.ts = Date.now(); a.alive = false;
+  const r = new SR(); window.__sr = r; a.r = r;
+  r.lang = 'en-US'; r.continuous = !isIOS; r.interimResults = true; r.maxAlternatives = 1;
+  const poke = () => { a.alive = true; clearTimeout(a.idle); a.idle = setTimeout(() => { if (window.__sr === r && (a.on || a.wait)) { try { r.stop(); } catch (e) {} setTimeout(() => { if (window.__sr === r) endSession(a); }, 800); } }, isIOS ? 4000 : 8000); };
+  r.onstart = () => { if (window.__sr !== r) return; poke(); recUI('on'); };
+  r.onaudiostart = () => { if (window.__sr === r) poke(); };
+  r.onresult = e => { if (window.__sr !== r) return; poke(); let f = '', it = ''; for (let k = 0; k < e.results.length; k++) { const x = e.results[k]; if (x.isFinal) f += x[0].transcript + ' '; else it += x[0].transcript; } a.sess = f; a.part = it; a.heard = (a.acc + ' ' + f).trim(); live(); };
+  r.onerror = e => { if (window.__sr === r) a.err = e.error; };
+  r.onend = () => { if (window.__sr === r) endSession(a); };
+  clearTimeout(a.wd);
+  a.wd = setTimeout(() => { if (window.__sr === r && !a.alive && (a.on || a.wait)) hangReset(a); }, 3500);   /* 3.5 秒没有任何反应 = 卡住 */
+  try { r.start(); recUI('on'); }
+  catch (e) { setTimeout(() => { if (!a.on || window.__sr !== r) return; try { r.start(); } catch (e2) { hangReset(a); } }, 400); }
+}
 function startRec(){
   hush();
   if (!DICT && !SR) { kbMode(); return; }
@@ -247,43 +283,19 @@ function startRec(){
     a.eng = 'd'; ACT = a; recUI('starting');
     DICT.start({ language: 'en-US' }).then(() => { if (ACT === a) recUI('on'); }).catch(err => { if (a.done) return; a.on = false; a.done = true; if (ACT === a) ACT = null; recUI('off'); stopMR(a); if (!(err && err.code === 'stopped')) msg(errMsg(err && err.code)); });
   } else if (SR) {
-    a.eng = 's'; ACT = a; a.acc = ''; a.t0 = Date.now(); a.restarts = 0; a.quick = 0;
-    /* 整页只用一个识别器（iPhone 上反复新建会导致第二次收不到音） */
-    const r = window.__sr || (window.__sr = new SR()); a.r = r;
-    r.lang = 'en-US'; r.continuous = !isIOS; r.interimResults = true; r.maxAlternatives = 1;
-    const sessT = () => { a.ts = Date.now(); };
-    r.onstart = () => { window.__srOn = true; sessT(); recUI('on'); };
-    r.onresult = e => { let f = '', it = ''; for (let k = 0; k < e.results.length; k++) { const x = e.results[k]; if (x.isFinal) f += x[0].transcript + ' '; else it += x[0].transcript; } a.sess = f; a.heard = (a.acc + ' ' + f).trim(); a.part = it; live(); };
-    r.onerror = e => { a.err = e.error; };
-    r.onend = () => {
-      window.__srOn = false;
-      if (a.wait) { a.wait(); return; }
-      if (!a.on) return;
-      const got = ((a.sess || '') + ' ' + (a.part || '')).trim();
-      a.acc = (a.acc + ' ' + got).trim(); a.heard = a.acc; a.sess = ''; a.part = '';
-      const again = () => setTimeout(() => { if (!a.on) return; a.err = null; try { r.start(); window.__srOn = true; } catch (e) { a.on = false; finish(a, 'upstream_error'); } }, 250);
-      /* 刚开始就断开（iOS 常见）：自动重试一次 */
-      if (!got && Date.now() - (a.ts || a.t0) < 1500 && a.quick < 2 && a.err !== 'not-allowed' && a.err !== 'service-not-allowed') { a.quick++; again(); return; }
-      /* iPhone 每次只听一段：句子还没读完就自动接着听 */
-      if (got && isIOS && a.restarts < 2 && grade(row().t, a.acc).score < 60) { a.restarts++; live(); again(); return; }
-      a.on = false; finish(a, a.acc ? null : (a.err || 'no-speech'));
-    };
-    const go1 = () => { try { r.start(); window.__srOn = true; recUI('on'); return true; } catch (e) { return false; } };
-    if (window.__srOn) {                       /* 上一次还没完全结束：先停掉，再开始 */
-      recUI('starting'); try { r.abort(); } catch (e) {}
-      setTimeout(() => { if (a.on && !go1()) { ACT = null; a.done = true; recUI('off'); msg('无法启动语音识别，请稍等一秒再点一次，或用下方「键盘麦克风」输入。'); } }, 400);
-    } else if (!go1()) { setTimeout(() => { if (a.on && !go1()) { ACT = null; a.done = true; recUI('off'); msg('无法启动语音识别，请稍等一秒再点一次，或用下方「键盘麦克风」输入。'); } }, 400); }
+    a.eng = 's'; ACT = a; a.acc = ''; a.sess = ''; a.part = ''; a.restarts = 0; a.quick = 0; a.hang = 0;
+    startSR(a);
   } else { msg('这个浏览器不能直接识别语音。请用下方「键盘麦克风」：点输入框，按键盘上的 🎤 读这句，再点「评分」。'); return; }
   if (!isIOS) startMR(a);
 }
 async function stopRec(a){
   if (!a.on) return; a.on = false; recUI('wait');
   if (a.eng === 'd') { try { await DICT.stop(); } catch (e) {} }
-  else { await new Promise(res => { a.wait = res; try { a.r.stop(); } catch (e) { res(); } setTimeout(res, 2500); }); a.heard = (a.acc + ' ' + (a.sess || '') + ' ' + (a.part || '')).trim(); return finish(a); }
+  else { await new Promise(res => { a.wait = res; try { a.r.stop(); } catch (e) { res(); } setTimeout(() => { if (a.wait === res) { a.wait = null; endSession(a); res(); } }, 2000); }); clearWD(a); killSR(); a.heard = a.acc; return finish(a); }
   a.heard = (a.heard + ' ' + a.part).trim();
   finish(a);
 }
-function cancelRec(){ const a = ACT; if (!a) return; a.on = false; a.done = true; ACT = null; try { if (a.eng === 'd') DICT.stop(); else if (a.r) { a.r.onresult = a.r.onerror = null; a.r.onend = () => { window.__srOn = false; }; a.r.abort(); } } catch (e) {} stopMR(a); recUI('off'); }
+function cancelRec(){ const a = ACT; if (!a) return; a.on = false; a.done = true; ACT = null; try { if (a.eng === 'd') DICT.stop(); else { clearWD(a); killSR(); } } catch (e) {} stopMR(a); recUI('off'); }
 
 /* ---------- 结果 ---------- */
 function showResult(heard){
@@ -358,6 +370,7 @@ function boot(data){
   if (l >= 0 && L[l].secs[+p[1]] && L[l].secs[+p[1]].r[+p[2]]) { li = l; si = +p[1]; ri = +p[2]; }
   if (data.updated) $('#upd').textContent = '课程更新于 ' + new Date(data.updated).toLocaleString('zh-CN', { hour12: false });
   fillLessons(); fillSecs(); renderCard();
+  try { if (sessionStorage.getItem('sr_reset')) { sessionStorage.removeItem('sr_reset'); $('#live').textContent = '页面已重置，请再点一次「开始录音」。'; } } catch (e) {}
 }
 $('#en').textContent = '正在加载课程…';
 fetch('lessons.json?t=' + Date.now(), { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(boot)
