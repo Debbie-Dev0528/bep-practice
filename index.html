@@ -104,7 +104,7 @@ body.mob .typ input{min-height:56px;font-size:18px;background:var(--card)}
 <h2>本部分句子</h2>
 <p class="sum" id="sum"></p>
 <div class="list" id="list"></div>
-<p class="note">标准音与「BEP 英语原文点读」页相同，用设备自带的英语语音。评分看的是每个词能不能被准确识别出来，作为发音清晰度的参考，不是音标级的专业测评。每句保留最高分，存在本设备上。<br><span id="upd"></span> · 版本 GitHub v4 · <a href="korean/" style="color:inherit">韩语跟读评分</a></p>
+<p class="note">标准音与「BEP 英语原文点读」页相同，用设备自带的英语语音。评分看的是每个词能不能被准确识别出来，作为发音清晰度的参考，不是音标级的专业测评。每句保留最高分，存在本设备上。<br><span id="upd"></span> · 版本 GitHub v5 · <a href="korean/" style="color:inherit">韩语跟读评分</a></p>
 </main>
 <script>
 {
@@ -213,6 +213,8 @@ function msg(t){ if (MOBILE) setTimeout(() => { const t2 = document.querySelecto
  $('#res').innerHTML = '<div class="warnp">' + esc(t) + '</div>'; }
 function errMsg(c){
   if (/not.?granted|not-allowed|service-not-allowed|audio-capture/.test(c || '')) return '麦克风没有权限或被浏览器拦截。请用下方「键盘麦克风」：点输入框，按键盘上的 🎤 读这句，再点「评分」。';
+  if (c === 'network') return '语音识别需要联网（安卓 Chrome 用的是谷歌的在线识别），请检查网络后再试。';
+  if (c === 'language-not-supported') return '这个浏览器不支持该语言的识别，请用 Chrome 打开，或用下方「键盘麦克风」。';
   if (c === 'no-speech') return '没有听到声音，请靠近麦克风再试一次。';
   if (c === 'unavailable') return '这里暂时用不了语音识别。请用下方「键盘麦克风」输入。';
   if (c === 'rate_limited') return '识别服务正忙，请稍等几秒再试。';
@@ -245,7 +247,7 @@ function hangReset(a){
   clearWD(a); killSR();
   if (a.hang < 1) { a.hang++; startSR(a); return; }
   a.on = false; a.done = true; if (ACT === a) ACT = null; recUI('off');
-  if (isIOS) { try { sessionStorage.setItem('sr_reset', '1'); } catch (e) {} msg('识别卡住了（iPhone 的已知问题），正在自动重置页面…'); setTimeout(() => location.reload(), 700); }
+  if (MOBILE) { try { sessionStorage.setItem('sr_reset', '1'); } catch (e) {} msg('识别卡住了（手机浏览器的已知问题），正在自动重置页面…'); setTimeout(() => location.reload(), 700); }
   else msg('识别没有反应，请再点一次「开始录音」，或刷新页面。');
 }
 function endSession(a){
@@ -256,14 +258,14 @@ function endSession(a){
   if (!a.on) return;
   killSR();
   if (!got && Date.now() - (a.ts || a.t0) < 1500 && a.quick < 2 && !/not-allowed|service-not-allowed/.test(a.err || '')) { a.quick++; setTimeout(() => { if (a.on) startSR(a); }, 300); return; }
-  if (got && isIOS && a.restarts < 2 && grade(row().t, a.acc).score < 60) { a.restarts++; live(); setTimeout(() => { if (a.on) startSR(a); }, 300); return; }
+  if (got && MOBILE && a.restarts < 2 && grade(row().t, a.acc).score < 60) { a.restarts++; live(); setTimeout(() => { if (a.on) startSR(a); }, 300); return; }
   a.on = false; finish(a, a.acc ? null : (a.err || 'no-speech'));
 }
 function startSR(a){
   killSR(); a.err = null; a.sess = ''; a.part = ''; a.t0 = a.t0 || Date.now(); a.ts = Date.now(); a.alive = false;
   const r = new SR(); window.__sr = r; a.r = r;
-  r.lang = 'en-US'; r.continuous = !isIOS; r.interimResults = true; r.maxAlternatives = 1;
-  const poke = () => { a.alive = true; clearTimeout(a.idle); a.idle = setTimeout(() => { if (window.__sr === r && (a.on || a.wait)) { try { r.stop(); } catch (e) {} setTimeout(() => { if (window.__sr === r) endSession(a); }, 800); } }, isIOS ? 4000 : 8000); };
+  r.lang = 'en-US'; r.continuous = !MOBILE; r.interimResults = true; r.maxAlternatives = 1;
+  const poke = () => { a.alive = true; clearTimeout(a.idle); a.idle = setTimeout(() => { if (window.__sr === r && (a.on || a.wait)) { try { r.stop(); } catch (e) {} setTimeout(() => { if (window.__sr === r) endSession(a); }, 800); } }, MOBILE ? 4000 : 8000); };
   r.onstart = () => { if (window.__sr !== r) return; poke(); recUI('on'); };
   r.onaudiostart = () => { if (window.__sr === r) poke(); };
   r.onresult = e => { if (window.__sr !== r) return; poke(); let f = '', it = ''; for (let k = 0; k < e.results.length; k++) { const x = e.results[k]; if (x.isFinal) f += x[0].transcript + ' '; else it += x[0].transcript; } a.sess = f; a.part = it; a.heard = (a.acc + ' ' + f).trim(); live(); };
@@ -286,7 +288,7 @@ function startRec(){
     a.eng = 's'; ACT = a; a.acc = ''; a.sess = ''; a.part = ''; a.restarts = 0; a.quick = 0; a.hang = 0;
     startSR(a);
   } else { msg('这个浏览器不能直接识别语音。请用下方「键盘麦克风」：点输入框，按键盘上的 🎤 读这句，再点「评分」。'); return; }
-  if (!isIOS) startMR(a);
+  if (!MOBILE) startMR(a);
 }
 async function stopRec(a){
   if (!a.on) return; a.on = false; recUI('wait');
